@@ -61,7 +61,7 @@ def test_create_validate_and_delete_project(client, auth_headers):
     assert too_short.status_code == 422
 
     project = _create(client, auth_headers)
-    assert project["agents"] and len(project["agents"]) == 7
+    assert project["agents"] and len(project["agents"]) == 8
     assert project["status"] == "draft"
     assert [agent["agent_name"] for agent in project["agents"]][0] == "research_lead"
 
@@ -172,7 +172,7 @@ def test_start_and_cancel_flow(client, auth_headers, monkeypatch):
     assert status_response.status_code == 200
     body = status_response.json()
     assert body["status"] == "running"
-    assert len(body["agents"]) == 7
+    assert len(body["agents"]) == 8
     assert body["running"] is False  # the fake start never launched a thread
 
     cancel = client.post(f"/api/research/{project['id']}/cancel", headers=auth_headers)

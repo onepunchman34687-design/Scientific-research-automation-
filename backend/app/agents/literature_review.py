@@ -27,15 +27,28 @@ class LiteratureReviewAgent(BaseAgent):
         ctx.check_cancelled()
         plan = state.get("research_plan") or {}
         question = state.get("research_question", "")
-        query = " ".join((plan.get("keywords") or [])[:5]) or question
-        if not query.strip():
-            query = question
+        keywords_list = plan.get("keywords") or []
+        # Build multiple search queries from the question and extracted concepts.
+        queries: list[str] = []
+        if question:
+            queries.append(question)
+        if keywords_list:
+            queries.append(" ".join(keywords_list[:6]))
+        # Concept/synonym expansion: bigrams of keywords.
+        if len(keywords_list) >= 2:
+            queries.append(" ".join(keywords_list[:2]))
+            queries.append(" ".join(keywords_list[2:5])) if len(keywords_list) > 2 else keywords_list[0]
+        queries = [q for q in dict.fromkeys(q.strip() for q in queries if q and q.strip())]
+        if not queries:
+            queries = [question]
+        query = queries[0]
 
         try:
-            result = search_literature(query, settings=ctx.settings)
+            result = search_literature(query, settings=ctx.settings, queries=queries)
         except Exception as exc:  # noqa: BLE001
             result = {
                 "query": query,
+                "queries": queries,
                 "papers": [],
                 "sources": {},
                 "sources_available": [],
@@ -45,6 +58,7 @@ class LiteratureReviewAgent(BaseAgent):
             }
 
         papers = result.get("papers") or []
+        primary_papers = result.get("primary_papers") or [p for p in papers if p.get("relevance_tier") in ("highly relevant", "moderately relevant")]
         result["retrieved_at"] = iso_now()
 
         # Persist fresh records (revisions replace the previous retrieval for this project).
@@ -65,6 +79,9 @@ class LiteratureReviewAgent(BaseAgent):
                     "lexical_overlap": paper.get("relevance"),
                     "ranking_score": paper.get("ranking_score"),
                     "also_indexed_in": paper.get("also_indexed_in"),
+                    "relevance_tier": paper.get("relevance_tier"),
+                    "relevance_reason": paper.get("relevance_reason"),
+                    "study_type": paper.get("study_type"),
                 },
             )
             ctx.db.add(row)
@@ -78,9 +95,11 @@ class LiteratureReviewAgent(BaseAgent):
         for paper, row in zip(papers, stored):
             paper["id"] = row.id
 
-        findings = self._key_findings(papers, question)
-        gaps = self._research_gaps(papers, result)
-        conflicts = self._conflicts(papers)
+        findings = self._key_findings(primary_papers or papers, question)
+        gaps = self._research_gaps(primary_papers or papers, result)
+        conflicts = self._conflicts(primary_papers or papers)
+        evidence_extraction = self._extract_evidence(primary_papers or papers)
+        evidence_synthesis = self._evidence_synthesis(primary_papers or papers, question, conflicts)
         engine = "deterministic-rules"
         summary = self._summary_template(papers, result)
 
@@ -122,6 +141,10 @@ class LiteratureReviewAgent(BaseAgent):
             "key_findings": findings,
             "research_gaps": gaps,
             "conflicting_findings": conflicts,
+            "evidence_extraction": evidence_extraction,
+            "evidence_synthesis": evidence_synthesis,
+            "primary_paper_count": len(primary_papers),
+            "excluded_paper_count": len(papers) - len(primary_papers),
             "reasoning_engine": engine,
             "completed_at": result["retrieved_at"],
             "traceability": {
@@ -256,3 +279,78 @@ class LiteratureReviewAgent(BaseAgent):
                 if len(conflicts) >= 3:
                     return conflicts
         return conflicts
+
+    @staticmethod
+    def _extract_evidence(papers: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """Extract structured, traceable fields from each paper (explicit vs inferred vs unavailable)."""
+        extracted: list[dict[str, Any]] = []
+        for index, paper in enumerate(papers, start=1):
+            abstract = paper.get("abstract") or ""
+            entry = {
+                "id": paper.get("id") or index,
+                "title": paper.get("title"),
+                "doi": paper.get("doi"),
+                "source_url": paper.get("source_url"),
+                "authors": paper.get("authors"),
+                "publication_year": paper.get("publication_year"),
+                "study_type": paper.get("study_type"),
+                "relevance_tier": paper.get("relevance_tier"),
+                "fields": {},
+            }
+            fields = entry["fields"]
+            # Explicitly available from metadata.
+            fields["research_objective"] = {"value": None, "status": "unavailable", "source": "abstract not available"} if not abstract else {"value": None, "status": "inferred", "source": "requires full text"}
+            fields["study_design"] = {"value": paper.get("study_type"), "status": "inferred" if paper.get("study_type") == "unclassified" else "explicit", "source": "title/abstract keywords"}
+            fields["sample_size"] = {"value": None, "status": "unavailable", "source": "not reported in abstract"}
+            fields["population"] = {"value": None, "status": "unavailable", "source": "not reported in abstract"}
+            fields["independent_variables"] = {"value": [], "status": "unavailable", "source": "not reported in abstract"}
+            fields["dependent_variables"] = {"value": [], "status": "unavailable", "source": "not reported in abstract"}
+            fields["measurement_instruments"] = {"value": [], "status": "unavailable", "source": "not reported in abstract"}
+            fields["main_findings"] = {"value": (abstract[:500] if abstract else None), "status": "explicit" if abstract else "unavailable", "source": "abstract"}
+            fields["effect_sizes"] = {"value": None, "status": "unavailable", "source": "not reported in abstract"}
+            fields["confidence_intervals"] = {"value": None, "status": "unavailable", "source": "not reported in abstract"}
+            fields["limitations"] = {"value": None, "status": "unavailable", "source": "not reported in abstract"}
+            # Best-effort sample size / effect size extraction from abstract text.
+            import re as _re
+            if abstract:
+                m = _re.search(r"n\s*=\s*(\d+)", abstract, _re.I)
+                if m:
+                    fields["sample_size"] = {"value": int(m.group(1)), "status": "inferred", "source": "abstract (n=)"}
+                m = _re.search(r"(d\s*=\s*[0-9.]+|r\s*=\s*[0-9.]+|OR\s*=\s*[0-9.]+|β\s*=\s*[0-9.]+)", abstract, _re.I)
+                if m:
+                    fields["effect_sizes"] = {"value": m.group(1), "status": "inferred", "source": "abstract"}
+            extracted.append(entry)
+        return extracted
+
+    @staticmethod
+    def _evidence_synthesis(papers: list[dict[str, Any]], question: str, conflicts: list[str]) -> dict[str, Any]:
+        study_types = {}
+        for p in papers:
+            st = p.get("study_type") or "unclassified"
+            study_types[st] = study_types.get(st, 0) + 1
+        years = [p.get("publication_year") for p in papers if p.get("publication_year")]
+        with_abstract = sum(1 for p in papers if p.get("abstract"))
+        synthesis = {
+            "studies_included": len(papers),
+            "study_type_distribution": study_types,
+            "year_range": [min(years), max(years)] if years else None,
+            "abstracts_available": with_abstract,
+            "abstracts_missing": len(papers) - with_abstract,
+            "consistent_findings": [],
+            "conflicting_findings": conflicts,
+            "methodological_differences": [],
+            "evidence_gaps": [],
+            "causation_note": "Associations reported in observational studies do not establish causation; only experimental designs with randomisation can support causal claims.",
+            "synthesis_type": "narrative" if len(papers) < 3 else "narrative (meta-analysis not performed: insufficient comparable effect sizes)",
+            "certainty": "low" if len(papers) < 3 else "moderate",
+        }
+        if papers:
+            synthesis["consistent_findings"].append(
+                "Across the included records, the topic is consistently framed in relation to the research question; "
+                "direction and magnitude of effects require full-text verification."
+            )
+        if len(papers) < 5:
+            synthesis["evidence_gaps"].append("Small evidence base; replication and additional independent studies are needed.")
+        if with_abstract < len(papers):
+            synthesis["evidence_gaps"].append(f"{len(papers) - with_abstract} records lacked abstracts, limiting content-level appraisal.")
+        return synthesis

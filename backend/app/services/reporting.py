@@ -217,6 +217,81 @@ def build_markdown(state: dict[str, Any], meta: dict[str, Any]) -> str:
             "makes no literature claims and the evidence base is marked as unavailable.\n"
         )
 
+    # 6.5 Literature relevance assessment
+    out.append("### 6.5 Literature relevance assessment\n")
+    rel_summary = literature.get("relevance_summary") or {}
+    if rel_summary:
+        out.append(
+            "Relevance classification of retrieved records: "
+            f"highly relevant {rel_summary.get('highly_relevant', 0)}, "
+            f"moderately relevant {rel_summary.get('moderately_relevant', 0)}, "
+            f"weakly relevant {rel_summary.get('weakly_relevant', 0)}, "
+            f"irrelevant {rel_summary.get('irrelevant', 0)}. "
+            "Only highly and moderately relevant records contribute to the primary evidence synthesis.\n"
+        )
+    if papers:
+        out.append(
+            table(
+                ["#", "Title", "Relevance tier", "Study type", "Reason"],
+                [
+                    [
+                        i,
+                        (p.get("title") or "Untitled")[:60],
+                        p.get("relevance_tier") or "unclassified",
+                        p.get("study_type") or "unclassified",
+                        (p.get("relevance_reason") or "")[:80],
+                    ]
+                    for i, p in enumerate(papers, start=1)
+                ],
+            )
+        )
+    out.append("")
+
+    # 6.6 Evidence extraction table
+    extraction = literature.get("evidence_extraction") or []
+    if extraction:
+        out.append("### 6.6 Evidence extraction table\n")
+        rows = []
+        for e in extraction:
+            f = e.get("fields") or {}
+            rows.append(
+                [
+                    (e.get("title") or "Untitled")[:50],
+                    (f.get("study_design", {}).get("value") or "unavailable"),
+                    (f.get("sample_size", {}).get("value") or "unavailable"),
+                    (f.get("main_findings", {}).get("value") or "")[:80],
+                    (f.get("effect_sizes", {}).get("value") or "unavailable"),
+                ]
+            )
+        out.append(table(["Study", "Design", "n", "Main finding", "Effect size"], rows))
+        out.append("")
+
+    # Evidence synthesis section (before experimental results)
+    out.append("## 6.7 Evidence Synthesis\n")
+    synth = state.get("evidence_synthesis_results") or literature.get("evidence_synthesis") or {}
+    if synth:
+        out.append(f"**Studies included:** {synth.get('included_studies', len(papers))}; **certainty:** {synth.get('certainty', 'unassessed')}; **type:** {synth.get('synthesis_type', 'narrative')}.\n")
+        if synth.get("consistent_findings"):
+            out.append("### Consistent findings\n")
+            out.append("\n".join(f"- {x}" for x in synth["consistent_findings"]))
+            out.append("")
+        if synth.get("conflicting_findings"):
+            out.append("### Conflicting findings\n")
+            out.append("\n".join(f"- {x}" for x in synth["conflicting_findings"]))
+            out.append("")
+        if synth.get("methodological_differences"):
+            out.append("### Methodological differences\n")
+            out.append("\n".join(f"- {x}" for x in synth["methodological_differences"]))
+            out.append("")
+        if synth.get("evidence_gaps"):
+            out.append("### Evidence gaps\n")
+            out.append("\n".join(f"- {x}" for x in synth["evidence_gaps"]))
+            out.append("")
+        out.append(f"_{synth.get('causation_note', 'Associations do not establish causation.')}_{synth.get('meta_analysis_rationale', '')}\n")
+    else:
+        out.append("_No evidence synthesis was performed._\n")
+    out.append("")
+
     # 7 Methodology
     out.append("## 7. Research Methodology\n")
     out.append(plan.get("research_methodology") or plan.get("methodology_proposal") or "_No methodology recorded._")

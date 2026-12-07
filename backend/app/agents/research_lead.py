@@ -124,8 +124,9 @@ class ResearchLeadAgent(BaseAgent):
                 {"step": 3, "agent": "data_analysis", "output": "dataset profile, quality report, cleaned copy"},
                 {"step": 4, "agent": "hypothesis_generation", "output": "H0/H1, variables, suggested test"},
                 {"step": 5, "agent": "experiment", "output": "test statistics, effect sizes, charts"},
-                {"step": 6, "agent": "critic", "output": "independent review and approval decision"},
-                {"step": 7, "agent": "report", "output": "Markdown and PDF scientific report"},
+                {"step": 6, "agent": "evidence_synthesis", "output": "cross-study synthesis, conflicts, gaps, certainty"},
+                {"step": 7, "agent": "critic", "output": "independent review and approval decision"},
+                {"step": 8, "agent": "report", "output": "Markdown and PDF scientific report"},
             ],
             "expected_deliverables": [
                 "Structured literature review with resolvable identifiers",

@@ -337,6 +337,7 @@ def research_results(
         data_analysis=jsonable(state.get("data_analysis_results") or {}),
         hypothesis=jsonable(state.get("hypothesis_results") or {}),
         experiment=jsonable(experiment),
+        evidence_synthesis=jsonable(state.get("evidence_synthesis_results") or {}),
         critic=jsonable(state.get("critic_feedback") or {}),
         quality=jsonable(project.quality_json or state.get("quality_assessment") or {}),
         charts=jsonable(experiment.get("charts") or []),

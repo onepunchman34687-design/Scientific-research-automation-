@@ -8,6 +8,7 @@ from langgraph.graph import END, StateGraph
 from ..agents.base import AgentContext, AgentResult, BaseAgent, WorkflowCancelled
 from ..agents.critic import CriticAgent
 from ..agents.data_analysis import DataAnalysisAgent
+from ..agents.evidence_synthesis import EvidenceSynthesisAgent
 from ..agents.experiment import ExperimentAgent
 from ..agents.hypothesis import HypothesisGenerationAgent
 from ..agents.literature_review import LiteratureReviewAgent
@@ -19,6 +20,7 @@ NODE_AGENTS: dict[str, BaseAgent] = {
     "research_lead": ResearchLeadAgent(),
     "literature_review": LiteratureReviewAgent(),
     "data_analysis": DataAnalysisAgent(),
+    "evidence_synthesis": EvidenceSynthesisAgent(),
     "hypothesis_generation": HypothesisGenerationAgent(),
     "experiment": ExperimentAgent(),
     "critic": CriticAgent(),
@@ -152,7 +154,8 @@ def build_graph(runtime: GraphRuntime, *, require_approval: bool):
         hypothesis_router,
         {"experiment": "experiment", "approval_gate_hypothesis": "approval_gate_hypothesis"},
     )
-    workflow.add_edge("experiment", "critic")
+    workflow.add_edge("experiment", "evidence_synthesis")
+    workflow.add_edge("evidence_synthesis", "critic")
     workflow.add_conditional_edges(
         "critic",
         critic_router,

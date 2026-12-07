@@ -98,7 +98,7 @@ export default function ResultsPage() {
             </Link>
             <h1 className="mt-2 text-2xl font-semibold tracking-tight text-slate-50">Research results</h1>
             <p className="mt-1 text-xs text-slate-400">
-              Evidence produced by the seven-agent workflow. Every number below is computed from stored data or live
+              Evidence produced by the eight-agent workflow. Every number below is computed from stored data or live
               bibliographic records.
             </p>
           </div>
@@ -134,6 +134,8 @@ export default function ResultsPage() {
             <Panel>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <Stat label="Literature records" value={papers.length} />
+                <Stat label="Relevant publications" value={literature.primary_paper_count ?? papers.filter((p: any) => ["highly relevant", "moderately relevant"].includes(p.relevance_tier)).length} />
+                <Stat label="Excluded publications" value={literature.excluded_paper_count ?? papers.filter((p: any) => !["highly relevant", "moderately relevant"].includes(p.relevance_tier)).length} />
                 <Stat label="Dataset rows" value={profile.record_count ?? "no dataset"} />
                 <Stat label="Statistical tests" value={tests.length} />
                 <Stat
@@ -219,6 +221,7 @@ export default function ResultsPage() {
                         <th className="px-3 py-2">Title</th>
                         <th className="px-3 py-2">Authors</th>
                         <th className="px-3 py-2">Year</th>
+                        <th className="px-3 py-2">Relevance</th>
                         <th className="px-3 py-2">Source</th>
                       </tr>
                     </thead>
@@ -242,6 +245,7 @@ export default function ResultsPage() {
                           </td>
                           <td className="px-3 py-2 align-top text-slate-400">{paper.authors || "unavailable"}</td>
                           <td className="px-3 py-2 align-top text-slate-400">{paper.publication_year || "n.d."}</td>
+                          <td className="px-3 py-2 align-top text-slate-500">{paper.relevance_tier || "unclassified"}</td>
                           <td className="px-3 py-2 align-top text-slate-500">{paper.source_api}</td>
                         </tr>
                       ))}
@@ -511,6 +515,51 @@ export default function ResultsPage() {
                 />
               )}
             </Panel>
+
+            {/* Evidence synthesis */}
+            {results.evidence_synthesis && (
+              <Panel
+                title={<SectionHeader icon={<BookOpen size={15} />} title="Evidence synthesis" subtitle="Cross-study comparison of relevant publications." />}
+              >
+                <div className="space-y-3 text-[12px] text-slate-300">
+                  <p>
+                    Included studies: {results.evidence_synthesis.included_studies ?? 0} · Certainty:{" "}
+                    {results.evidence_synthesis.certainty ?? "unassessed"} · Type:{" "}
+                    {results.evidence_synthesis.synthesis_type ?? "narrative"}
+                  </p>
+                  {(results.evidence_synthesis.consistent_findings || []).length > 0 && (
+                    <div>
+                      <h3 className="text-[11px] font-medium uppercase tracking-wide text-slate-500">Consistent findings</h3>
+                      <ul className="mt-1.5 space-y-1 text-[11.5px] text-slate-400">
+                        {results.evidence_synthesis.consistent_findings.map((x: string, i: number) => (
+                          <li key={i}>• {x}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                  {(results.evidence_synthesis.conflicting_findings || []).length > 0 && (
+                    <div>
+                      <h3 className="text-[11px] font-medium uppercase tracking-wide text-amber-300">Conflicting findings</h3>
+                      <ul className="mt-1.5 space-y-1 text-[11.5px] text-amber-100/80">
+                        {results.evidence_synthesis.conflicting_findings.map((x: string, i: number) => (
+                          <li key={i}>• {x}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                  {(results.evidence_synthesis.evidence_gaps || []).length > 0 && (
+                    <div>
+                      <h3 className="text-[11px] font-medium uppercase tracking-wide text-slate-500">Evidence gaps</h3>
+                      <ul className="mt-1.5 space-y-1 text-[11.5px] text-slate-400">
+                        {results.evidence_synthesis.evidence_gaps.map((x: string, i: number) => (
+                          <li key={i}>• {x}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              </Panel>
+            )}
 
             {/* Critic */}
             <Panel

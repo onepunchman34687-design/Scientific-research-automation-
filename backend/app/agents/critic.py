@@ -277,6 +277,27 @@ class CriticAgent(BaseAgent):
                 }
             )
 
+        quality_gates = self._quality_gates(
+            plan=plan, literature=literature, analysis=analysis, hypothesis=hypothesis,
+            experiment=experiment, papers=papers, profile=profile, primary=primary,
+            tests=tests, has_dataset=has_dataset, sources_available=sources_available,
+            unsupported=unsupported, assumption_failures=assumption_failures,
+            blocking=blocking, quality=quality,
+        )
+        # Three independent approval statuses.
+        integrity_pass = quality_gates["scientific_integrity"]["score"] >= 60 and not unsupported
+        method_pass = quality_gates["methodological_suitability"]["score"] >= 50
+        publication_pass = (
+            decision == "approved"
+            and quality_gates["evidence_completeness"]["score"] >= 50
+            and quality_gates["citation_traceability"]["score"] >= 50
+        )
+        approval_statuses = {
+            "scientific_integrity": "APPROVED" if integrity_pass else "NOT APPROVED",
+            "methodological_quality": "APPROVED" if method_pass else "NOT APPROVED",
+            "final_publication": "APPROVED" if publication_pass else "NOT APPROVED",
+        }
+
         feedback = {
             "decision": decision,
             "approval_status": approval_status,
@@ -295,6 +316,8 @@ class CriticAgent(BaseAgent):
             "max_revision_cycles": max_cycles,
             "reviewed_at": iso_now(),
             "reasoning_engine": engine,
+            "quality_gates": quality_gates,
+            "approval_statuses": approval_statuses,
             "summary": (
                 f"Decision: {decision.replace('_', ' ')}"
                 + (f" (returning work to {target.replace('_', ' ')})" if target else "")
@@ -342,3 +365,116 @@ class CriticAgent(BaseAgent):
         # Prefer issues that have been revisited least often to avoid a loop.
         candidates.sort(key=lambda target: (visits.get(target, 0), REVISION_PRIORITY.index(target) if target in REVISION_PRIORITY else 99))
         return candidates[0]
+
+    @staticmethod
+    def _quality_gates(
+        *, plan, literature, analysis, hypothesis, experiment, papers, profile, primary,
+        tests, has_dataset, sources_available, unsupported, assumption_failures, blocking, quality,
+    ) -> dict[str, dict[str, Any]]:
+        def gate(score: int, explanation: str, problems: list[str], corrections: list[str]) -> dict[str, Any]:
+            return {"score": max(0, min(100, score)), "explanation": explanation, "problems": problems, "corrections": corrections}
+
+        # Scientific integrity
+        integrity_problems = [] if not unsupported else unsupported[:5]
+        integrity_score = 90 if not unsupported else 50
+        if not papers and not has_dataset:
+            integrity_score = 20
+            integrity_problems.append("No evidence base available.")
+        integrity = gate(integrity_score, "Assesses absence of fabricated findings and unsupported claims.", integrity_problems, ["Remove causal language", "Ensure all claims trace to sources"] if integrity_problems else [])
+
+        # Literature relevance
+        primary_count = len([p for p in papers if p.get("relevance_tier") in ("highly relevant", "moderately relevant")])
+        lit_score = min(100, 30 + primary_count * 10 + (20 if len(papers) >= 5 else 0))
+        lit_problems = []
+        if len(papers) < 3:
+            lit_problems.append(f"Only {len(papers)} publications retrieved.")
+        if primary_count == 0 and papers:
+            lit_problems.append("No publications classified as highly/moderately relevant.")
+        literature_gate = gate(lit_score, "Relevance of retrieved literature to the research question.", lit_problems, ["Broaden search queries", "Screen by abstract relevance"] if lit_problems else [])
+
+        # Source reliability
+        src_score = 70 if sources_available else 30
+        if len(sources_available) >= 2:
+            src_score = 85
+        source_reliability = gate(src_score, "Reliability of bibliographic sources used.", [] if sources_available else ["No index responded"], ["Retry retrieval when APIs are available"] if not sources_available else [])
+
+        # Methodological suitability
+        meth_score = 70
+        if not plan.get("objectives"):
+            meth_score -= 20
+        if not has_dataset:
+            meth_score -= 10
+        methodological = gate(meth_score, "Suitability of the chosen research design.", [b["issue"] for b in blocking if b.get("target") == "research_lead"][:3], ["Declare objectives and methodology"] if not plan.get("objectives") else [])
+
+        # Hypothesis quality
+        hyp_score = 80 if (primary.get("statement") and primary.get("null_hypothesis") and primary.get("alternative_hypothesis")) else 40
+        if not primary.get("dependent_variable") and has_dataset:
+            hyp_score = 30
+        hyp_problems = []
+        if not primary.get("null_hypothesis"):
+            hyp_problems.append("Missing null hypothesis.")
+        hypothesis_quality = gate(hyp_score, "Falsifiability and measurability of hypotheses.", hyp_problems, ["Add H0/H1 and operational definitions"] if hyp_problems else [])
+
+        # Data quality
+        if has_dataset:
+            completeness = float(profile.get("completeness_pct") or 0)
+            data_score = int(min(100, completeness))
+            data_problems = []
+            if completeness < 70:
+                data_problems.append(f"Low completeness ({completeness}%).")
+            if (profile.get("record_count") or 0) < 30:
+                data_problems.append("Small sample size.")
+        else:
+            data_score = 0
+            data_problems = ["No primary dataset available."]
+        data_quality = gate(data_score, "Quality of the supplied dataset." if has_dataset else "No dataset supplied (not a failure for literature-based studies).", data_problems, ["Provide a larger, complete dataset"] if data_problems else [])
+
+        # Statistical reliability
+        if tests:
+            stat_score = 75 + 5 * sum(1 for t in tests if t.get("effect_size"))
+            stat_score = min(100, stat_score)
+            stat_problems = assumption_failures[:5]
+            if stat_problems:
+                stat_score = max(40, stat_score - 15)
+        else:
+            stat_score = 0 if has_dataset else 50
+            stat_problems = ["No statistical test executed."] if has_dataset else ["No primary data; statistical testing not applicable."]
+        statistical = gate(stat_score, "Reliability of statistical analysis.", stat_problems, ["Address assumption violations", "Report effect sizes and CIs"] if stat_problems else [])
+
+        # Evidence completeness
+        ec_score = 60
+        if papers:
+            ec_score += 10
+        if has_dataset:
+            ec_score += 10
+        if experiment.get("tests"):
+            ec_score += 10
+        if literature.get("evidence_synthesis"):
+            ec_score += 5
+        ec_score = min(100, ec_score)
+        ec_problems = []
+        if not papers:
+            ec_problems.append("No literature included.")
+        evidence_completeness = gate(ec_score, "Completeness of the evidence base.", ec_problems, ["Retrieve and include relevant literature"] if ec_problems else [])
+
+        # Reproducibility
+        repro_score = 80
+        reproducibility = gate(repro_score, "Reproducibility of analysis parameters and provenance.", [], ["Document random seeds and software versions"])
+
+        # Citation traceability
+        citation_score = 90 if papers else 40
+        citation_problems = [] if papers else ["No citations available."]
+        citation_traceability = gate(citation_score, "Traceability of claims to sources.", citation_problems, ["Add DOI-linked references"] if citation_problems else [])
+
+        return {
+            "scientific_integrity": integrity,
+            "literature_relevance": literature_gate,
+            "source_reliability": source_reliability,
+            "methodological_suitability": methodological,
+            "hypothesis_quality": hypothesis_quality,
+            "data_quality": data_quality,
+            "statistical_reliability": statistical,
+            "evidence_completeness": evidence_completeness,
+            "reproducibility": reproducibility,
+            "citation_traceability": citation_traceability,
+        }

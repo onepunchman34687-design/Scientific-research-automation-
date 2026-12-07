@@ -158,6 +158,7 @@ export interface Results {
   data_analysis: Record<string, any>;
   hypothesis: Record<string, any>;
   experiment: Record<string, any>;
+  evidence_synthesis: Record<string, any>;
   critic: Record<string, any>;
   quality: Quality | Record<string, never>;
   charts: Chart[];

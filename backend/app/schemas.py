@@ -186,6 +186,7 @@ class ResultsOut(BaseModel):
     data_analysis: dict[str, Any] = Field(default_factory=dict)
     hypothesis: dict[str, Any] = Field(default_factory=dict)
     experiment: dict[str, Any] = Field(default_factory=dict)
+    evidence_synthesis: dict[str, Any] = Field(default_factory=dict)
     critic: dict[str, Any] = Field(default_factory=dict)
     quality: dict[str, Any] = Field(default_factory=dict)
     charts: list[dict[str, Any]] = Field(default_factory=list)

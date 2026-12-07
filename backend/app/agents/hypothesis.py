@@ -48,6 +48,10 @@ class HypothesisGenerationAgent(BaseAgent):
             }
             hypotheses.append(primary)
 
+        # Enrich hypotheses with the required scientific fields.
+        for h in hypotheses:
+            self._enrich(h, variables, profile, papers, state.get("research_question", ""))
+
         engine = "deterministic-rules"
         reasoning = (
             "Variables were chosen from the empirical structure of the dataset: the outcome is the variable "
@@ -307,3 +311,30 @@ class HypothesisGenerationAgent(BaseAgent):
             "justification": "Candidate replication target drawn directly from a retrieved record; not tested in this run.",
             "evidence_refs": [f"paper:{paper.get('id') or index}"],
         }
+
+    @staticmethod
+    def _enrich(h: dict[str, Any], variables: dict[str, Any], profile: dict[str, Any], papers: list[dict[str, Any]], question: str) -> None:
+        """Ensure each hypothesis carries all required scientific fields."""
+        h.setdefault("rationale", h.get("justification") or "Derived from the available evidence base.")
+        h.setdefault("operational_definitions", {
+            "independent_variable": "Measured as recorded in the dataset or reported in the literature.",
+            "dependent_variable": "Measured as recorded in the dataset or reported in the literature.",
+        })
+        h.setdefault("target_population", "The population represented by the supplied dataset or the populations of the retrieved studies.")
+        h.setdefault("research_design", h.get("suggested_test") or "Observational association study (no experimental manipulation)")
+        h.setdefault("causal_claim", False)
+        # Ensure null/alternative present.
+        if not h.get("null_hypothesis"):
+            h["null_hypothesis"] = "H0: No association between the independent and dependent variables."
+        if not h.get("alternative_hypothesis"):
+            h["alternative_hypothesis"] = "H1: A non-zero association exists between the independent and dependent variables."
+        if "expected_relationship" not in h:
+            h["expected_relationship"] = "To be determined empirically."
+        # Add operational definitions refined from variable names when available.
+        iv = h.get("independent_variables") or []
+        dv = h.get("dependent_variable")
+        if iv or dv:
+            h["operational_definitions"] = {
+                "independent_variable": f"Operationalised as the variable(s): {', '.join(str(x) for x in iv) or 'n/a'}. Measurement follows the dataset's recorded scale.",
+                "dependent_variable": f"Operationalised as: {dv}. Measurement follows the dataset's recorded scale.",
+            }

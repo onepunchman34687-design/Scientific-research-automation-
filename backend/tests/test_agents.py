@@ -10,6 +10,7 @@ import pytest
 from app.agents.base import AgentContext
 from app.agents.critic import CriticAgent
 from app.agents.data_analysis import DataAnalysisAgent
+from app.agents.evidence_synthesis import EvidenceSynthesisAgent
 from app.agents.experiment import ExperimentAgent
 from app.agents.hypothesis import HypothesisGenerationAgent
 from app.agents import literature_review as literature_module
@@ -104,7 +105,7 @@ def test_research_lead_produces_valid_plan(ctx):
     assert plan["research_methodology"]
     assert [task["agent"] for task in plan["task_plan"]] == [
         "research_lead", "literature_review", "data_analysis",
-        "hypothesis_generation", "experiment", "critic", "report",
+        "hypothesis_generation", "experiment", "evidence_synthesis", "critic", "report",
     ]
     assert plan["required_data"] and plan["expected_deliverables"]
     assert plan["reasoning_engine"] == "deterministic-rules"
@@ -305,7 +306,7 @@ def _full_state(db, project, llm, dataset, monkeypatch):
          "stored_filename": dataset.stored_filename, "file_format": "csv"}
     ]
     for agent in (ResearchLeadAgent(), LiteratureReviewAgent(), DataAnalysisAgent(),
-                  HypothesisGenerationAgent(), ExperimentAgent()):
+                  HypothesisGenerationAgent(), ExperimentAgent(), EvidenceSynthesisAgent()):
         state.update(agent.execute(state, context).updates)
     return state, context
 

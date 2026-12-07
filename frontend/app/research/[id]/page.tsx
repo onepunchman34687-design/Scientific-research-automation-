@@ -48,6 +48,7 @@ const STAGE_AGENTS = [
   "data_analysis",
   "hypothesis_generation",
   "experiment",
+  "evidence_synthesis",
   "critic",
   "report",
 ];
@@ -126,7 +127,7 @@ export default function WorkspacePage() {
     const running = agents.find((agent) => agent.execution_status === "running");
     if (running) return STAGE_AGENTS.indexOf(running.agent_name) + 1;
     const completed = agents.filter((agent) => agent.execution_status === "completed").length;
-    return status === "completed" ? 7 : Math.min(completed, 7);
+    return status === "completed" ? 8 : Math.min(completed, 8);
   }, [agents, status]);
 
   async function runAction(action: "start" | "retry" | "cancel" | "approve") {
@@ -183,7 +184,7 @@ export default function WorkspacePage() {
                 </h1>
                 <p className="mt-1 max-w-2xl text-xs leading-relaxed text-slate-400">{project.research_question}</p>
                 <p className="mt-1.5 text-[11px] text-slate-500">
-                  Stage {stageIndex} of 7 · updated {formatDate(project.updated_at)} ·{" "}
+                  Stage {stageIndex} of 8 · updated {formatDate(project.updated_at)} ·{" "}
                   {String((project.model_info as { mode?: string } | null)?.mode || "deterministic-rules")}
                 </p>
               </div>
@@ -264,7 +265,7 @@ export default function WorkspacePage() {
               subtitle="Execution status is reported by the backend; no progress values are simulated."
               action={
                 <span className="text-[11px] text-slate-500">
-                  {agents.filter((agent) => agent.execution_status === "completed").length}/7 complete
+                  {agents.filter((agent) => agent.execution_status === "completed").length}/8 complete
                 </span>
               }
             >

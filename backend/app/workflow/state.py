@@ -11,6 +11,7 @@ AGENT_SEQUENCE = [
     "data_analysis",
     "hypothesis_generation",
     "experiment",
+    "evidence_synthesis",
     "critic",
     "report",
 ]
@@ -21,6 +22,7 @@ AGENT_LABELS = {
     "data_analysis": "Data Analysis",
     "hypothesis_generation": "Hypothesis Generation",
     "experiment": "Experiment",
+    "evidence_synthesis": "Evidence Synthesis",
     "critic": "Critic",
     "report": "Report Generation",
 }
@@ -31,6 +33,7 @@ AGENT_RESPONSIBILITIES = {
     "data_analysis": "Validates datasets, profiles quality and prepares cleaned copies.",
     "hypothesis_generation": "Derives testable hypotheses with null/alternative pairs and variable roles.",
     "experiment": "Runs assumption-aware statistical tests and produces scientific charts.",
+    "evidence_synthesis": "Compares findings across studies, identifies consistency, conflicts and gaps.",
     "critic": "Independently reviews evidence, statistics and claims; approves or requests revision.",
     "report": "Assembles the traceable scientific report and exports PDF/Markdown.",
 }
