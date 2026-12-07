@@ -315,7 +315,7 @@ class CriticAgent(BaseAgent):
                 "revision_count": cycles_used,
                 "revision_history": revision_history,
                 "forced_report": forced_report,
-                "engine": ctx.llm.engine_label,
+                "engine": engine,
             },
             summary=feedback["summary"],
             tools_used=list(self.tools),

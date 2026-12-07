@@ -116,7 +116,7 @@ class HypothesisGenerationAgent(BaseAgent):
         )
         ctx.log(summary, agent=self.name, event_type="hypothesis_complete")
         return AgentResult(
-            updates={"hypothesis_results": results, "engine": ctx.llm.engine_label},
+            updates={"hypothesis_results": results, "engine": engine},
             summary=summary,
             tools_used=list(self.tools),
         )

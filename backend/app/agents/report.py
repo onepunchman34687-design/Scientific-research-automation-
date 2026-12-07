@@ -30,7 +30,7 @@ class ReportAgent(BaseAgent):
             "research_id": state.get("research_id") or ctx.project.id,
             "research_question": state.get("research_question", ""),
             "generated_at": generated_at,
-            "engine": state.get("engine") or ctx.llm.engine_label,
+            "engine": state.get("engine") or ctx.llm.last_engine or ctx.llm.engine_label,
             "model": ctx.llm.model if ctx.llm.available else "not used (rule-based reasoning)",
             "approval_status": critic.get("approval_status") or state.get("approval_status") or "pending",
             "revision_count": state.get("revision_count", 0),

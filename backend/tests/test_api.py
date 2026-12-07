@@ -318,7 +318,7 @@ def test_llm_api_key_settings_are_masked_and_removable(client, auth_headers, db)
     assert {item["provider"] for item in both["keys"]} == {"groq", "gemini"}
     assert sum(item["is_active"] for item in both["keys"]) == 1
     assert both["engine"]["provider"] == "gemini"
-    assert both["engine"]["model"] == "gemini-3.8-flash"
+    assert both["engine"]["model"] == "gemini-3.5-flash-lite"
     gemini = next(item for item in both["keys"] if item["provider"] == "gemini")
     assert gemini["base_url"] == "https://generativelanguage.googleapis.com/v1beta/openai"
     assert gemini["key_hint"] == "AIza…7890"

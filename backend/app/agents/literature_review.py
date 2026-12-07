@@ -146,7 +146,7 @@ class LiteratureReviewAgent(BaseAgent):
         )
         ctx.log(summary_text, agent=self.name, event_type="literature_complete")
         return AgentResult(
-            updates={"literature_results": literature_results, "engine": ctx.llm.engine_label},
+            updates={"literature_results": literature_results, "engine": engine},
             summary=summary_text,
             tools_used=list(self.tools),
             warnings=warnings,

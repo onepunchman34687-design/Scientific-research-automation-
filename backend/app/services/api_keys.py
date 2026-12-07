@@ -22,7 +22,7 @@ PROVIDER_DEFAULTS: dict[str, dict[str, str]] = {
     "gemini": {
         "label": "Google Gemini",
         "base_url": "https://generativelanguage.googleapis.com/v1beta/openai",
-        "model": "gemini-3.8-flash",
+        "model": "gemini-3.5-flash-lite",
     },
     "groq": {
         "label": "Groq",

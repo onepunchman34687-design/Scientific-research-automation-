@@ -167,7 +167,7 @@ class ExperimentAgent(BaseAgent):
 
         ctx.log(summary, agent=self.name, event_type="experiment_complete")
         return AgentResult(
-            updates={"experiment_results": results, "engine": ctx.llm.engine_label},
+            updates={"experiment_results": results, "engine": engine},
             summary=summary,
             tools_used=list(self.tools),
             warnings=list(experiment.get("limitations") or [])[:3],

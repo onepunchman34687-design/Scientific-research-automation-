@@ -194,7 +194,7 @@ class ResearchLeadAgent(BaseAgent):
         )
         ctx.log(summary, agent=self.name, event_type="plan_complete")
         return AgentResult(
-            updates={"research_plan": plan, "research_title": plan["research_title"], "engine": ctx.llm.engine_label},
+            updates={"research_plan": plan, "research_title": plan["research_title"], "engine": engine},
             summary=summary,
             tools_used=list(self.tools),
             warnings=[] if ctx.llm.available else ["LLM provider not configured: rule-based planning used."],
