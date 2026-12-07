@@ -108,7 +108,7 @@ def critic_router(state: dict[str, Any]) -> str:
     target = feedback.get("revision_target")
     if feedback.get("decision") == "approved":
         return "report"
-    if not feedback.get("can_revise") or not target or target not in NODE_AGENTS or target == "report":
+    if not feedback.get("can_revise") or not target or target not in NODE_AGENTS or target in ("report", "critic"):
         return "report"
     return target
 

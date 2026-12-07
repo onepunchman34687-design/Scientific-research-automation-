@@ -161,6 +161,7 @@ class ApprovalOut(BaseModel):
 
 
 class ResearchDetail(ResearchSummary):
+    model_config = ConfigDict(from_attributes=True, protected_namespaces=())
     instructions: str | None
     auto_approve: bool
     quality_json: dict[str, Any] | None
