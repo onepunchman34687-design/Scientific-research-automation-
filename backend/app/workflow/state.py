@@ -35,8 +35,6 @@ AGENT_RESPONSIBILITIES = {
     "report": "Assembles the traceable scientific report and exports PDF/Markdown.",
 }
 
-MAX_NODE_VISITS = 3
-
 
 class ResearchState(TypedDict, total=False):
     research_id: int

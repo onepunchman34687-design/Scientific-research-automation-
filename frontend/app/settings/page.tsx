@@ -272,7 +272,7 @@ export default function SettingsPage() {
                   label="Server default key"
                   value={settings.server_default_configured ? "Configured" : "Not configured"}
                 />
-                <KeyValue label="Saved keys" value={savedKeys.length ? `${savedKeys.length} of 7 providers` : "None"} />
+                <KeyValue label="Saved keys" value={savedKeys.length ? `${savedKeys.length} of 9 providers` : "None"} />
               </div>
             </Panel>
 

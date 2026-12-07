@@ -172,6 +172,7 @@ class DataAnalysisAgent(BaseAgent):
                     for dataset in (state.get("datasets") or [])
                 ],
                 "errors": errors,
+                "engine": "deterministic-rules",
             },
             summary=summary,
             tools_used=list(self.tools),

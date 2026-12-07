@@ -1,6 +1,7 @@
 """Dataset upload and analysis endpoints."""
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
@@ -94,6 +95,18 @@ def delete_dataset(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Dataset not found")
     if project.status in {"running", "awaiting_approval"}:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Cannot delete data during an active run")
+    stored = dataset.stored_filename
+    cleaned = dataset.cleaned_filename
     db.delete(dataset)
     db.commit()
+    # Remove the uploaded file and any cleaned copy from disk (best effort).
+    for candidate in (stored, cleaned):
+        if not candidate:
+            continue
+        try:
+            path = Path(candidate)
+            if path.is_file():
+                path.unlink()
+        except OSError:
+            pass
     return {"deleted": True, "dataset_id": dataset_id}
