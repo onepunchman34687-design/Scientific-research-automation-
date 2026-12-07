@@ -21,6 +21,7 @@ import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
 from app.database import Base, SessionLocal, engine, init_db  # noqa: E402
+from app.config import Settings  # noqa: E402
 from app.llm import LLMClient  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import ResearchProject, UploadedDataset, User  # noqa: E402
@@ -85,9 +86,8 @@ def project(db):
 
 @pytest.fixture()
 def llm():
-    client = LLMClient()
-    client.api_key = None
-    return client
+    """Deterministic client: no saved keys and no server key."""
+    return LLMClient(Settings(groq_api_key=None), overrides=[])
 
 
 def csv_path(tmp_path: Path, rows: int = 80, seed: int = 11) -> Path:

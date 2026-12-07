@@ -15,7 +15,7 @@ from ..config import get_settings
 from ..database import SessionLocal
 from ..llm import LLMClient
 from ..models import ResearchAgent, ResearchApproval, ResearchProject
-from ..services.api_keys import llm_override
+from ..services.api_keys import llm_chain
 from .graph import (
     AGENT_SEQUENCE,
     AgentFailed,
@@ -172,8 +172,9 @@ def _run(research_id: int, resume_from: str | None, approved_gate: str | None) -
         project.state_json = jsonable(state)
         db.commit()
 
-        # A key saved in Settings takes precedence over the server default.
-        llm = LLMClient(settings, override=llm_override(db, project.user_id))
+        # Saved keys first (active provider, then the others) with the server key
+        # last; each agent prefers the provider suited to its job and fails over.
+        llm = LLMClient(settings, overrides=llm_chain(db, project.user_id))
         ctx = AgentContext(db=db, project=project, settings=settings, llm=llm)
         require_approval = bool(settings.require_human_approval and not project.auto_approve)
 

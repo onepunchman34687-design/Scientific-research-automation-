@@ -232,7 +232,7 @@ class QualityOut(BaseModel):
 
 
 class LLMApiKeyIn(BaseModel):
-    provider: Literal["groq", "openai", "custom"] = "groq"
+    provider: str = Field(min_length=1, max_length=32)
     api_key: str = Field(min_length=8, max_length=512)
     base_url: str | None = Field(default=None, max_length=255)
     model: str | None = Field(default=None, max_length=160)
@@ -261,16 +261,28 @@ class LLMEngineOut(BaseModel):
     credential_source: str
 
 
-class LLMApiSettingsOut(BaseModel):
-    configured: bool
-    provider: str | None = None
-    base_url: str | None = None
-    model: str | None = None
+class LLMApiKeyOut(BaseModel):
+    provider: str
+    base_url: str
+    model: str
     key_hint: str | None = None
+    is_active: bool = False
     updated_at: datetime | None = None
-    server_default_configured: bool = False
+
+
+class LLMAgentRoute(BaseModel):
+    agent: str
+    label: str
+    provider: str
+    provider_label: str
+
+
+class LLMApiSettingsOut(BaseModel):
+    keys: list[LLMApiKeyOut] = Field(default_factory=list)
     engine: LLMEngineOut
+    server_default_configured: bool = False
     providers: list[dict[str, str]] = Field(default_factory=list)
+    routing: list[LLMAgentRoute] = Field(default_factory=list)
 
 
 class LLMApiTestOut(BaseModel):

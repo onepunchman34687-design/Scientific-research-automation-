@@ -211,22 +211,31 @@ class ResearchLog(Base):
 
 
 class UserApiSettings(Base):
-    """Per-user LLM credentials entered in Settings (encrypted at rest)."""
+    """Per-user LLM credentials entered in Settings (encrypted at rest).
+
+    One row per provider the user has configured; `is_active` marks the one used
+    for new runs.
+    """
 
     __tablename__ = "user_api_settings"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(
-        ForeignKey("users.id", ondelete="CASCADE"), unique=True, nullable=False, index=True
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
     )
     provider: Mapped[str] = mapped_column(String(32), nullable=False, default="groq")
     base_url: Mapped[str] = mapped_column(String(255), nullable=False)
     model: Mapped[str] = mapped_column(String(160), nullable=False)
     api_key_encrypted: Mapped[str] = mapped_column(Text, nullable=False)
     key_hint: Mapped[str] = mapped_column(String(24), default="")
+    is_active: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, onupdate=utcnow
+    )
+
+    __table_args__ = (
+        Index("ix_user_api_settings_user_provider", "user_id", "provider", unique=True),
     )
 
 

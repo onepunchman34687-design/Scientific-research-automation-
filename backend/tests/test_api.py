@@ -271,10 +271,16 @@ def test_chart_endpoint_rejects_unsafe_names(client, auth_headers):
 
 
 def test_llm_api_key_settings_are_masked_and_removable(client, auth_headers, db):
+    from app.models import UserApiSettings
+
     initial = client.get("/api/settings/api", headers=auth_headers)
     assert initial.status_code == 200
-    assert initial.json()["configured"] is False
+    assert initial.json()["keys"] == []
     assert initial.json()["engine"]["mode"] == "deterministic-rules"
+    offered = {item["id"] for item in initial.json()["providers"]}
+    assert {"gemini", "groq", "openrouter", "cloudflare", "nvidia", "cohere", "sambanova"} <= offered
+    routing = {item["agent"]: item["provider"] for item in initial.json()["routing"]}
+    assert routing["critic"] == "nvidia" and routing["report"] == "sambanova"
 
     key = "gsk_test_abcdef1234567890"
     saved = client.put(
@@ -284,10 +290,12 @@ def test_llm_api_key_settings_are_masked_and_removable(client, auth_headers, db)
     )
     assert saved.status_code == 200, saved.text
     body = saved.json()
-    assert body["configured"] is True
-    assert body["model"] == "llama-3.3-70b-versatile"
-    assert body["base_url"] == "https://api.groq.com/openai/v1"
-    assert body["key_hint"] == "gsk_…7890"
+    assert [item["provider"] for item in body["keys"]] == ["groq"]
+    groq = body["keys"][0]
+    assert groq["model"] == "llama-3.3-70b-versatile"
+    assert groq["base_url"] == "https://api.groq.com/openai/v1"
+    assert groq["key_hint"] == "gsk_…7890"
+    assert groq["is_active"] is True
     assert body["engine"] == {
         "mode": "llm",
         "provider": "groq",
@@ -296,15 +304,49 @@ def test_llm_api_key_settings_are_masked_and_removable(client, auth_headers, db)
     }
     # The full secret never leaves the server, and it is not stored in clear text.
     assert "abcdef1234567890" not in saved.text
-    from app.models import UserApiSettings
-
     row = db.query(UserApiSettings).order_by(UserApiSettings.id.desc()).first()
     assert row is not None and key not in row.api_key_encrypted
 
-    removed = client.delete("/api/settings/api", headers=auth_headers)
+    # A second provider keeps its own key and becomes the active one.
+    second = client.put(
+        "/api/settings/api",
+        headers=auth_headers,
+        json={"provider": "gemini", "api_key": "AIzaTestKey1234567890"},
+    )
+    assert second.status_code == 200, second.text
+    both = second.json()
+    assert {item["provider"] for item in both["keys"]} == {"groq", "gemini"}
+    assert sum(item["is_active"] for item in both["keys"]) == 1
+    assert both["engine"]["provider"] == "gemini"
+    assert both["engine"]["model"] == "gemini-3.8-flash"
+    gemini = next(item for item in both["keys"] if item["provider"] == "gemini")
+    assert gemini["base_url"] == "https://generativelanguage.googleapis.com/v1beta/openai"
+    assert gemini["key_hint"] == "AIza…7890"
+
+    activated = client.post("/api/settings/api/groq/activate", headers=auth_headers)
+    assert activated.status_code == 200
+    assert activated.json()["engine"]["provider"] == "groq"
+
+    removed = client.delete("/api/settings/api/gemini", headers=auth_headers)
     assert removed.status_code == 200
-    assert removed.json()["configured"] is False
-    assert removed.json()["engine"]["mode"] == "deterministic-rules"
+    assert [item["provider"] for item in removed.json()["keys"]] == ["groq"]
+
+    cleared = client.delete("/api/settings/api/groq", headers=auth_headers)
+    assert cleared.status_code == 200
+    assert cleared.json()["keys"] == []
+    assert cleared.json()["engine"]["mode"] == "deterministic-rules"
+
+    # Activating a provider that has no saved key is a 404, not a crash.
+    assert client.post("/api/settings/api/groq/activate", headers=auth_headers).status_code == 404
+
+
+def test_llm_api_settings_reject_unknown_provider(client, auth_headers):
+    response = client.put(
+        "/api/settings/api",
+        headers=auth_headers,
+        json={"provider": "not-a-provider", "api_key": "sk-test-1234567890"},
+    )
+    assert response.status_code == 422
 
 
 def test_llm_api_key_settings_reject_unsafe_endpoints(client, auth_headers):
@@ -327,4 +369,5 @@ def test_llm_api_key_settings_reject_unsafe_endpoints(client, auth_headers):
 def test_llm_api_settings_require_authentication(client):
     assert client.get("/api/settings/api").status_code == 401
     assert client.put("/api/settings/api", json={"provider": "groq", "api_key": "gsk_x1234567"}).status_code == 401
-    assert client.delete("/api/settings/api").status_code == 401
+    assert client.delete("/api/settings/api/groq").status_code == 401
+    assert client.post("/api/settings/api/groq/activate").status_code == 401

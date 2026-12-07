@@ -26,16 +26,21 @@ def upgrade() -> None:
         sa.Column('model', sa.String(length=160), nullable=False),
         sa.Column('api_key_encrypted', sa.Text(), nullable=False),
         sa.Column('key_hint', sa.String(length=24), nullable=False),
+        sa.Column('is_active', sa.Boolean(), nullable=False),
         sa.Column('created_at', sa.DateTime(timezone=True), nullable=False),
         sa.Column('updated_at', sa.DateTime(timezone=True), nullable=False),
         sa.ForeignKeyConstraint(['user_id'], ['users.id'], ondelete='CASCADE'),
         sa.PrimaryKeyConstraint('id'),
     )
     with op.batch_alter_table('user_api_settings', schema=None) as batch_op:
-        batch_op.create_index(batch_op.f('ix_user_api_settings_user_id'), ['user_id'], unique=True)
+        batch_op.create_index(batch_op.f('ix_user_api_settings_user_id'), ['user_id'], unique=False)
+        batch_op.create_index(
+            'ix_user_api_settings_user_provider', ['user_id', 'provider'], unique=True
+        )
 
 
 def downgrade() -> None:
     with op.batch_alter_table('user_api_settings', schema=None) as batch_op:
+        batch_op.drop_index('ix_user_api_settings_user_provider')
         batch_op.drop_index(batch_op.f('ix_user_api_settings_user_id'))
     op.drop_table('user_api_settings')

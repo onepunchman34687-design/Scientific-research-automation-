@@ -71,6 +71,8 @@ def _make_node(name: str, runtime: GraphRuntime):
 
     def node(state: dict[str, Any]) -> dict[str, Any]:
         runtime.ctx.check_cancelled()
+        # Put this agent's preferred provider first in the failover chain.
+        runtime.ctx.llm.use_role(name)
         visits = dict(state.get("node_visits") or {})
         visits[name] = visits.get(name, 0) + 1
         runtime.on_node_start(name, state)
