@@ -77,7 +77,8 @@ def _validated_model(raw: str | None, provider: str) -> str:
 
 
 def _payload(db: Session, user: User) -> LLMApiSettingsOut:
-    info = LLMClient(settings, override=llm_override(db, user.id)).model_info()
+    override = llm_override(db, user.id)
+    info = LLMClient(settings, overrides=[override] if override else []).model_info()
     return LLMApiSettingsOut(
         keys=[
             LLMApiKeyOut(
@@ -180,7 +181,7 @@ def test_api_settings(
         override = llm_override(db, user.id)
     if not override:
         raise _unprocessable("Save an API key first, then test the connection")
-    client = LLMClient(settings, override=override)
+    client = LLMClient(settings, overrides=[override] if override else [])
     started = time.monotonic()
     result = client.complete(
         "You are a connectivity probe. Reply with exactly the word: ok",

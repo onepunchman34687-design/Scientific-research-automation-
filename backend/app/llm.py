@@ -62,17 +62,11 @@ class LLMClient:
         self,
         settings: Settings | None = None,
         *,
-        override: dict[str, Any] | None = None,
-        overrides: list[dict[str, Any]] | None = None,
+        overrides: list[dict[str, Any] | None] | None = None,
     ) -> None:
-        """`overrides` is an ordered credential chain (user keys, then server key).
-
-        `override` is kept for single-key callers such as the Settings probe.
-        """
+        """`overrides` is an ordered credential chain (user keys, then server key)."""
         self.settings = settings or get_settings()
-        raw = list(overrides or [])
-        if override:
-            raw.insert(0, override)
+        raw = [item for item in (overrides or []) if item]
         self._candidates: list[_Candidate] = []
         seen: set[tuple[str, str, str]] = set()
         for item in raw:
@@ -136,7 +130,7 @@ class LLMClient:
     @property
     def available(self) -> bool:
         primary = self._primary
-        return bool(primary) and primary.provider.lower() != "none"
+        return bool(primary)
 
     @property
     def provider(self) -> str:
@@ -192,9 +186,9 @@ class LLMClient:
         if not self.available:
             return None
         candidates = self._ordered()
-        # One retry per candidate when there are alternatives, so a run is not
-        # stuck on a provider that is rate-limiting while others are idle.
-        attempts = self.settings.llm_max_retries + 1 if len(candidates) == 1 else 2
+        # Retry only when there is a single provider to try; with fallbacks,
+        # move on to the next provider instead of waiting on a rate-limited one.
+        attempts = self.settings.llm_max_retries + 1 if len(candidates) == 1 else 1
         failures: list[str] = []
         for candidate in candidates:
             result = self._call(
