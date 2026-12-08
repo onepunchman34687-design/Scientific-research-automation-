@@ -13,4 +13,5 @@ backend/storage/
 *.db-shm
 .DS_Store
 tmp_e2e/
+qa/
 *.tsbuildinfo
