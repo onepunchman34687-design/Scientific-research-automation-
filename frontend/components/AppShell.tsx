@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import {
@@ -10,7 +10,6 @@ import {
   GitCompare,
   History,
   LayoutDashboard,
-  LogOut,
   Menu,
   PlusCircle,
   Settings,
@@ -28,14 +27,9 @@ const NAV = [
 ];
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const { user, loading, logout } = useAuth();
+  const { user, loading } = useAuth();
   const pathname = usePathname();
-  const router = useRouter();
   const [open, setOpen] = useState(false);
-
-  useEffect(() => {
-    if (!loading && !user) router.replace("/login");
-  }, [loading, user, router]);
 
   useEffect(() => {
     setOpen(false);
@@ -86,15 +80,6 @@ export function AppShell({ children }: { children: ReactNode }) {
       <div className="rounded-xl border border-white/[0.06] bg-ink-900/60 p-3">
         <p className="truncate text-sm font-medium text-slate-200">{user.username}</p>
         <p className="truncate text-[11px] text-slate-500">{user.email}</p>
-        <button
-          onClick={() => {
-            logout();
-            router.replace("/login");
-          }}
-          className="mt-3 inline-flex items-center gap-2 text-xs text-slate-400 transition hover:text-rose-300"
-        >
-          <LogOut size={13} /> Sign out
-        </button>
       </div>
       <p className="px-1 text-[10px] leading-relaxed text-slate-600">
         Statistics and citations are computed from real data and live APIs. Model-generated interpretation is labelled.

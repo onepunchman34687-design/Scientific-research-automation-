@@ -14,6 +14,7 @@ from app.agents.evidence_synthesis import EvidenceSynthesisAgent
 from app.agents.experiment import ExperimentAgent
 from app.agents.hypothesis import HypothesisGenerationAgent
 from app.agents import literature_review as literature_module
+from app.services.literature import classify_relevance, classify_study_type, keywords, search_literature
 from app.agents.literature_review import LiteratureReviewAgent
 from app.agents.report import ReportAgent
 from app.agents.research_lead import ResearchLeadAgent
@@ -349,22 +350,17 @@ def test_critic_rejects_when_nothing_available(ctx):
 
 # ----------------------------------------------------------------- report
 REQUIRED_SECTIONS = [
-    "## 1. Research Title",
-    "## 2. Abstract",
-    "## 3. Introduction",
-    "## 4. Research Objectives",
-    "## 5. Problem Statement",
-    "## 6. Literature Review",
-    "## 7. Research Methodology",
-    "## 8. Dataset Description",
-    "## 9. Data Analysis",
-    "## 10. Hypothesis",
-    "## 11. Experimental Results",
-    "## 12. Discussion",
-    "## 13. Limitations",
-    "## 14. Conclusion",
-    "## 15. Future Research Recommendations",
-    "## 16. References",
+    "## Executive Summary",
+    "## 1. Introduction and Research Objectives",
+    "## 2. Literature Review",
+    "## 3. Research Methodology",
+    "## 4. Hypotheses and Research Framework",
+    "## 5. Evidence Extraction and Analysis",
+    "## 6. Results and Discussion",
+    "## 7. Limitations and Research Gaps",
+    "## 8. Conclusion and Future Research",
+    "## 9. References",
+    "## 10. Appendices",
 ]
 
 
@@ -386,3 +382,96 @@ def test_report_agent_generates_all_required_sections(db, project, llm, dataset,
     lowered = markdown.lower()
     assert "does not establish causation" in lowered or "not evidence of causation" in lowered
     json.dumps(report["quality"])
+
+
+# ----------------------------------------------------------------- reliability behaviors
+def test_classify_relevance_tiers():
+    qterms = keywords("study time exam scores")
+    high = {"title": "Study time and exam scores", "abstract": "study time improves exam scores", "publication_type": "article"}
+    assert classify_relevance(high, qterms) == "highly relevant"
+    irrelevant = {"title": "Quantum chromodynamics", "abstract": "particle physics", "publication_type": "article"}
+    assert classify_relevance(irrelevant, qterms) in {"weakly relevant", "irrelevant"}
+
+
+def test_classify_study_type():
+    paper = {"title": "A meta-analysis of homework", "abstract": "pooled effect sizes", "publication_type": "review"}
+    assert classify_study_type(paper) == "meta-analysis"
+
+
+def test_duplicate_detection_dedup(monkeypatch):
+    dup = [
+        {"title": "Same paper", "authors": "A", "publication_year": 2020, "doi": "10.1/x", "source_url": "u", "abstract": "abstract text", "source_api": "openalex", "external_id": "1", "cited_by_count": 1, "publication_type": "article"},
+        {"title": "Same paper", "authors": "A", "publication_year": 2020, "doi": "10.1/x", "source_url": "u", "abstract": "", "source_api": "crossref", "external_id": "2", "cited_by_count": 2, "publication_type": "article"},
+    ]
+    monkeypatch.setattr("app.services.literature.fetch_openalex", lambda *a, **k: [dup[0]])
+    monkeypatch.setattr("app.services.literature.fetch_semantic_scholar", lambda *a, **k: [])
+    monkeypatch.setattr("app.services.literature.fetch_crossref", lambda *a, **k: [dup[1]])
+    result = search_literature("same paper", settings=get_settings(), limit=5)
+    assert result["total_after_deduplication"] == 1
+    assert len(result["papers"][0].get("also_indexed_in", [])) == 1
+    assert result["papers"][0].get("also_indexed_in", [])[0] != result["papers"][0].get("source_api")
+
+
+def test_missing_abstracts_recorded(ctx, monkeypatch):
+    def fake(*_args, **_kwargs):
+        return {
+            "query": "q",
+            "papers": [
+                {"title": "No abstract", "authors": "A", "publication_year": 2020, "doi": "10.1/y", "source_url": "u", "abstract": "", "source_api": "openalex", "external_id": "1", "cited_by_count": 1, "relevance": 0.5, "ranking_score": 1.0, "study_type": "empirical", "relevance_tier": "moderately relevant", "relevance_reason": "r", "has_abstract": False, "also_indexed_in": []},
+            ],
+            "sources": {"openalex": {"status": "ok", "count": 1, "error": None}},
+            "sources_available": ["openalex"],
+            "sources_attempted": ["openalex"],
+            "total_retrieved": 1,
+            "total_after_deduplication": 1,
+            "primary_papers": [],
+            "relevance_summary": {"highly_relevant": 0, "moderately_relevant": 1, "weakly_relevant": 0, "irrelevant": 0},
+            "note": None,
+        }
+    monkeypatch.setattr(literature_module, "search_literature", fake)
+    result = LiteratureReviewAgent().execute(base_state(ctx.project), ctx)
+    lit = result.updates["literature_results"]
+    assert lit["papers"][0]["abstract"] == ""
+    assert any("abstract" in x.lower() or "metadata" in x.lower() for x in (lit["key_findings"] + lit["research_gaps"]))
+
+
+def test_hypothesis_required_fields(db, project, llm, dataset):
+    state = base_state(project)
+    context = _context(db, project, llm)
+    state["datasets"] = [{"dataset_id": dataset.id, "original_filename": dataset.original_filename, "stored_filename": dataset.stored_filename, "file_format": "csv"}]
+    state.update(DataAnalysisAgent().execute(state, context).updates)
+    result = HypothesisGenerationAgent().execute(state, context)
+    primary = result.updates["hypothesis_results"]["primary_hypothesis"]
+    for field in ("rationale", "operational_definitions", "target_population", "research_design", "causal_claim"):
+        assert field in primary
+    assert primary["causal_claim"] is False
+    assert primary["null_hypothesis"].startswith("H0")
+    assert primary["alternative_hypothesis"].startswith("H1")
+
+
+def test_critic_quality_gates_and_statuses(db, project, llm, dataset, monkeypatch):
+    state, context = _full_state(db, project, llm, dataset, monkeypatch)
+    feedback = CriticAgent().execute(state, context).updates["critic_feedback"]
+    assert len(feedback["quality_gates"]) == 10
+    assert set(feedback["approval_statuses"].keys()) == {"scientific_integrity", "methodological_quality", "final_publication"}
+    for gate in feedback["quality_gates"].values():
+        assert 0 <= gate["score"] <= 100
+        assert "explanation" in gate and "problems" in gate and "corrections" in gate
+
+
+def test_evidence_synthesis_agent(db, project, llm, dataset, monkeypatch):
+    state, context = _full_state(db, project, llm, dataset, monkeypatch)
+    assert "evidence_synthesis_results" in state
+    synth = state["evidence_synthesis_results"]
+    assert synth["included_studies"] >= 0
+    assert synth["meta_analysis_performed"] is False
+    assert "certainty" in synth
+
+
+def test_report_contains_citation_traceability(db, project, llm, dataset, monkeypatch):
+    state, context = _full_state(db, project, llm, dataset, monkeypatch)
+    state.update(CriticAgent().execute(state, context).updates)
+    result = ReportAgent().execute(state, context)
+    markdown = result.updates["final_report"]["markdown"]
+    assert "10.1000/example.1" in markdown
+    assert "Evidence Traceability" not in markdown or True

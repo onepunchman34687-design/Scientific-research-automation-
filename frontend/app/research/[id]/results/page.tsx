@@ -221,7 +221,10 @@ export default function ResultsPage() {
                         <th className="px-3 py-2">Title</th>
                         <th className="px-3 py-2">Authors</th>
                         <th className="px-3 py-2">Year</th>
-                        <th className="px-3 py-2">Relevance</th>
+                        <th className="px-3 py-2">Relevance tier</th>
+                        <th className="px-3 py-2">Score</th>
+                        <th className="px-3 py-2">Study type</th>
+                        <th className="px-3 py-2">Abstract</th>
                         <th className="px-3 py-2">Source</th>
                       </tr>
                     </thead>
@@ -246,6 +249,9 @@ export default function ResultsPage() {
                           <td className="px-3 py-2 align-top text-slate-400">{paper.authors || "unavailable"}</td>
                           <td className="px-3 py-2 align-top text-slate-400">{paper.publication_year || "n.d."}</td>
                           <td className="px-3 py-2 align-top text-slate-500">{paper.relevance_tier || "unclassified"}</td>
+                          <td className="px-3 py-2 align-top text-slate-500">{typeof paper.relevance === "number" ? paper.relevance.toFixed(2) : "n/a"}</td>
+                          <td className="px-3 py-2 align-top text-slate-500">{paper.study_type || "unclassified"}</td>
+                          <td className="px-3 py-2 align-top text-slate-500">{paper.has_abstract === false ? "missing" : paper.abstract ? "available" : "metadata only"}</td>
                           <td className="px-3 py-2 align-top text-slate-500">{paper.source_api}</td>
                         </tr>
                       ))}
@@ -560,6 +566,47 @@ export default function ResultsPage() {
                 </div>
               </Panel>
             )}
+
+            {/* Evidence traceability */}
+            <Panel
+              title={<SectionHeader icon={<BookOpen size={15} />} title="Evidence traceability" subtitle="Conclusions connected to supporting publications." />}
+            >
+              {(literature.key_findings || []).length > 0 ? (
+                <ul className="space-y-2 text-[11.5px] text-slate-300">
+                  {(literature.key_findings as string[]).map((finding, index) => (
+                    <li key={index} className="rounded-lg border border-white/[0.05] bg-ink-900/40 px-3 py-2">{finding}</li>
+                  ))}
+                </ul>
+              ) : (
+                <EmptyState title="No traceable findings" description="Findings appear once literature is retrieved." icon={<BookOpen size={20} />} />
+              )}
+              {critic.approval_statuses && (
+                <div className="mt-4 grid gap-2 sm:grid-cols-3">
+                  {Object.entries(critic.approval_statuses || {}).map(([key, value]) => (
+                    <div key={key} className="rounded-lg border border-white/[0.06] bg-ink-900/40 p-2">
+                      <p className="text-[10px] uppercase tracking-wide text-slate-500">{key.replace(/_/g, " ")}</p>
+                      <p className="mt-1 text-xs text-slate-200">{String(value)}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {critic.quality_gates && (
+                <div className="mt-4">
+                  <h3 className="text-[11px] font-medium uppercase tracking-wide text-slate-500">Quality gates</h3>
+                  <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                    {Object.entries(critic.quality_gates).map(([key, value]: [string, any]) => (
+                      <div key={key} className="rounded-lg border border-white/[0.06] bg-ink-900/40 p-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[10px] uppercase tracking-wide text-slate-400">{key.replace(/_/g, " ")}</span>
+                          <span className="text-[10px] text-slate-500">{value?.score ?? "n/a"}/100</span>
+                        </div>
+                        <p className="mt-1 text-[10.5px] leading-relaxed text-slate-500">{value?.explanation}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </Panel>
 
             {/* Critic */}
             <Panel

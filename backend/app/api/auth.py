@@ -58,6 +58,30 @@ def login(payload: UserLogin, request: Request, db: Session = Depends(get_db)) -
     return _issue(user)
 
 
+@router.post("/local", response_model=TokenOut)
+def local_session(request: Request, db: Session = Depends(get_db)) -> TokenOut:
+    """Issue a session for the local single-user workspace.
+
+    The frontend uses this instead of a sign-in screen. It is limited to
+    loopback callers so it cannot be used as a remote authentication bypass.
+    """
+    client_host = request.client.host if request.client else ""
+    if client_host not in {"127.0.0.1", "::1", "localhost"}:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
+    rate_limit(f"local-auth:{client_host}", limit=30)
+    user = db.query(User).order_by(User.id).first()
+    if user is None:
+        user = User(
+            username="local",
+            email="local@localhost",
+            password_hash=hash_password("local-mode-no-password"),
+        )
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+    return _issue(user)
+
+
 @router.get("/me", response_model=UserOut)
 def me(user: User = Depends(get_current_user)) -> UserOut:
     return UserOut.model_validate(user)

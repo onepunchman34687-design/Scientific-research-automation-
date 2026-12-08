@@ -63,3 +63,157 @@ body {
 .animate-fade-in {
   animation: fade-in 0.35s ease-out both;
 }
+
+/* ------------------------------------------------ report viewer */
+.report-reference {
+  display: list-item;
+  list-style: decimal;
+  margin-left: 1.4rem;
+  padding-left: 0.45rem;
+  text-indent: -1.55rem;
+}
+
+.report-reference::marker {
+  color: #64748b;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ------------------------------------------------- print styles */
+@media print {
+  :root {
+    color-scheme: light;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    color: #111827 !important;
+    font-size: 10.5pt;
+  }
+
+  body * {
+    visibility: hidden;
+  }
+
+  .report-page,
+  .report-page * {
+    visibility: visible;
+  }
+
+  .report-page {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    padding: 0;
+  }
+
+  .report-page aside,
+  .report-page details summary svg {
+    display: none !important;
+  }
+
+  .report-page .grid {
+    display: block !important;
+  }
+
+  .report-page section,
+  .report-page .report-content {
+    border: 0 !important;
+    background: #ffffff !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    backdrop-filter: none !important;
+  }
+
+  .report-content article,
+  .report-content article * {
+    color: #111827 !important;
+  }
+
+  .report-content h1 {
+    font-size: 22pt !important;
+    line-height: 1.2 !important;
+    margin-bottom: 8pt;
+  }
+
+  .report-content h2 {
+    font-size: 15pt !important;
+    border-bottom: 0.5pt solid #9ca3af !important;
+    page-break-after: avoid;
+    break-after: avoid;
+    padding-top: 14pt !important;
+  }
+
+  .report-content h3,
+  .report-content h4 {
+    page-break-after: avoid;
+    break-after: avoid;
+  }
+
+  .report-content p,
+  .report-content li {
+    orphans: 3;
+    widows: 3;
+  }
+
+  .report-content table {
+    border-collapse: collapse !important;
+    width: 100% !important;
+    font-size: 8.5pt !important;
+  }
+
+  .report-content thead {
+    display: table-header-group;
+  }
+
+  .report-content tr {
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+
+  .report-content th,
+  .report-content td {
+    border-bottom: 0.4pt solid #d1d5db !important;
+    color: #111827 !important;
+    background: transparent !important;
+  }
+
+  .report-content .report-table {
+    overflow: visible !important;
+    border: 0 !important;
+  }
+
+  .report-content table {
+    min-width: 0 !important;
+  }
+
+  .report-content a {
+    color: #111827 !important;
+    text-decoration: none !important;
+  }
+
+  .report-content img {
+    max-width: 100% !important;
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+
+  .report-content details {
+    border: 0 !important;
+  }
+
+  .report-content details > summary {
+    border: 0 !important;
+    padding-top: 14pt !important;
+  }
+
+  .report-content blockquote {
+    border-left: 2pt solid #6b7280 !important;
+    background: transparent !important;
+  }
+
+  .report-content code {
+    background: transparent !important;
+    color: #111827 !important;
+  }
+}
