@@ -401,8 +401,8 @@ def _render_funnel(plt, literature: dict[str, Any], path: Path) -> None:
     ax.set_ylim(-0.3, len(stages))
     for index, (label, count) in enumerate(stages):
         y = len(stages) - index - 0.5
-        width = 8.2 * (count / maximum)
-        ax.barh(y, width, height=0.42, color=[ACCENT, "#5d8489", "#a8bfc1"][index], edgecolor="none")
+        width = 5.3 * (count / maximum)
+        ax.barh(y, width, left=3.15, height=0.42, color=[ACCENT, "#5d8489", "#a8bfc1"][index], edgecolor="none")
         _text(ax, 0.05, y, label, size=8.6, ha="left")
         _text(ax, 8.9, y, f"{count}", size=10, weight="600", ha="right", color=INK)
     fig.subplots_adjust(left=0.02, right=0.98, top=0.94, bottom=0.06)
@@ -421,7 +421,7 @@ def _render_relevance(plt, literature: dict[str, Any], path: Path) -> None:
     maximum = max(counts) or 1
     for index, (label, count) in enumerate(zip(labels, counts)):
         y = len(order) - index - 0.6
-        ax.barh(y, 8.2 * (count / maximum) if maximum else 0.01, height=0.4,
+        ax.barh(y, 5.3 * (count / maximum) if maximum else 0.01, left=3.15, height=0.4,
                 color=ACCENT if index < 2 else "#9aa4b1", edgecolor="none")
         _text(ax, 0.05, y, label, size=8.6, ha="left")
         _text(ax, 8.9, y, str(count), size=10, weight="600", ha="right")
